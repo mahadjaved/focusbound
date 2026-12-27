@@ -61,7 +61,7 @@ Profile:
 | --- | --- | --- |
 | `activation` | required | `automatic` or `manual`. |
 | `orientation` | `horizontal` | `vertical` uses ArrowUp and ArrowDown. |
-| `direction` | `ltr` | `rtl` makes ArrowLeft the next key. The APG does not define this, so it is this library's policy. |
+| `direction` | `ltr` | `rtl` makes ArrowLeft the next key. The APG does not define this, so findings are labeled `library-policy`. |
 | `homeEnd` | `false` | Home and End are optional in the APG and only checked when declared. |
 | `deletion` | `false` | Same for Delete. |
 | `disabledTabs` | none | `skip` or `focusable`. Required when a tab is marked `disabled`. |
@@ -73,7 +73,7 @@ Adapter:
 | `page`, `prepare` | yes | |
 | `tablist` | yes | |
 | `before` | yes | The focusable element right before the tab list. |
-| `tabs` | yes | `{ tab, panel, exit?, disabled? }[]` in DOM order. `exit` is where Tab goes from that tab, by default its panel. With deletion, do not locate tabs by position. |
+| `tabs` | yes | `{ tab, panel, exit?, disabled? }[]` in DOM order. `exit` is where Tab goes from that tab, by default its panel. With deletion, do not locate tabs by position. Tabs that share one panel element use the same `panel` locator. |
 | `initial` | no | Index of the initially active tab. Default 0. |
 
 ## Outcomes
@@ -90,6 +90,8 @@ Adapter:
 The most severe finding decides the outcome of a scenario, in the order error, fail, unsupported, blocked, pass, not-applicable. In a finding, `applicability.status` tells `profile` from `excluded`.
 
 If a dialog locator matches nothing after the opening action, the outcome is `error`: a dialog that never mounted and a wrong locator look the same.
+
+`dialog.tab-forward`, `dialog.tab-backward` and the nested rules are `blocked` when focus stays inside but never comes back to the first declared stop, for example because Tab is dead on one control. Nothing was observed past the end, so they do not pass.
 
 ## Report format
 

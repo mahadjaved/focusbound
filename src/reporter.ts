@@ -6,8 +6,8 @@ import { aggregateReports, renderMarkdown } from './report.js';
 import type { AggregateReport } from './report.js';
 import type { ScenarioReport } from './types.js';
 
-export interface A11yBehaviorReporterOptions {
-  /** Where report.json and report.md go, relative to the Playwright config. Default `a11y-behavior-report`. */
+export interface FocusBoundReporterOptions {
+  /** Where report.json and report.md go, relative to the Playwright config. Default `focusbound-report`. */
   outputDir?: string;
   /** Accept a run in which no applicable rule was evaluated. Default false: such a run fails. */
   allowEmpty?: boolean;
@@ -16,18 +16,18 @@ export interface A11yBehaviorReporterOptions {
 }
 
 /** Collects the scenario reports of a run into one JSON and one Markdown file. Writes locally and sends nothing. */
-export default class A11yBehaviorReporter implements Reporter {
+export default class FocusBoundReporter implements Reporter {
   private readonly attempts = new Map<string, ScenarioReport[]>();
   private outputDir = '';
 
-  constructor(private readonly options: A11yBehaviorReporterOptions = {}) {}
+  constructor(private readonly options: FocusBoundReporterOptions = {}) {}
 
   printsToStdio(): boolean {
     return false;
   }
 
   onBegin(config: FullConfig): void {
-    this.outputDir = resolve(config.configFile ? join(config.configFile, '..') : config.rootDir, this.options.outputDir ?? 'a11y-behavior-report');
+    this.outputDir = resolve(config.configFile ? join(config.configFile, '..') : config.rootDir, this.options.outputDir ?? 'focusbound-report');
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
@@ -54,7 +54,7 @@ export default class A11yBehaviorReporter implements Reporter {
     const findings = Object.entries(counts)
       .filter(([, count]) => count > 0)
       .map(([outcome, count]) => `${count} ${outcome}`);
-    const lines = [`\na11y-behavior: ${verdict} (${findings.join(', ') || 'no accessibility behavior check ran'})`];
+    const lines = [`\nfocusbound: ${verdict} (${findings.join(', ') || 'no accessibility behavior check ran'})`];
     const retried = scenarios.filter((scenario) => scenario.outcome === 'pass' && scenario.volatile.retry > 0).length;
     if (retried) lines.push(`  ${retried} ${retried === 1 ? 'scenario' : 'scenarios'} passed only after a retry`);
     if (exclusions.length) lines.push(`  ${exclusions.length} excluded: ${exclusions.map((item) => `${item.component} ${item.ruleId}`).join(', ')}`);

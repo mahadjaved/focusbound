@@ -13,7 +13,7 @@ export type ContractKind = 'dialog' | 'tabs';
  */
 export type Outcome = 'pass' | 'fail' | 'not-applicable' | 'unsupported' | 'blocked' | 'error';
 
-/** Where an expectation comes from. Only `normative` rules restate a requirement of a specification. */
+/** Where an expectation comes from. Only `normative` rules restate what a specification asks of authors; their section says whether it is a MUST or a SHOULD. */
 export type SourceCategory = 'normative' | 'apg-guidance' | 'profile-option' | 'application-specific' | 'library-policy';
 
 export interface RuleSource {

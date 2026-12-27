@@ -25,6 +25,15 @@ function build({ id, title, body, nested }) {
     <label>Name <input id="${id}-name" /></label>
     ${nested ? `<button id="${id}-nested">Discard changes</button>` : ''}
     <button id="${id}-close">Close</button>`;
+  if (variant === 'zero-size-root') {
+    // The element with the role has no box of its own; only its fixed-position child is painted.
+    element.className = '';
+    element.style.cssText = 'position:static;padding:0;border:0';
+    const content = document.createElement('div');
+    content.className = 'dialog';
+    content.append(...element.childNodes);
+    element.append(content);
+  }
   return element;
 }
 

@@ -8,9 +8,9 @@ import type { Observation } from './observe.js';
 import { scenarioOutcome } from './report.js';
 import { getRule, rules } from './rules.js';
 import type { RuleId } from './rules.js';
-import type { Applicability, Contract, ContractKind, ContractOptions, Finding, Outcome, Phase, Scenario, ScenarioReport, Step } from './types.js';
+import type { Applicability, Contract, ContractKind, ContractOptions, Finding, Outcome, Phase, RuleSource, Scenario, ScenarioReport, Step } from './types.js';
 
-export const ATTACHMENT_PREFIX = 'a11y-behavior:';
+export const ATTACHMENT_PREFIX = 'focusbound:';
 
 const { version: packageVersion } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -27,6 +27,8 @@ export interface ScenarioSpec<Adapter> {
   primary?: RuleId;
   /** Why a rule does not apply to this adapter and profile, or undefined when it does. */
   notApplicable?: (rule: RuleId, adapter: Adapter) => string | undefined;
+  /** Replaces the catalog source of every rule in the scenario when the profile changes where the expectation comes from. */
+  source?: RuleSource;
   run: (context: ScenarioContext, adapter: Adapter) => Promise<void>;
 }
 
@@ -226,7 +228,7 @@ export function defineContract<Adapter extends BaseAdapter>(
         const rule = getRule(ruleId);
         const status = applicability.get(ruleId) as Applicability;
         const result = context.results.get(ruleId) ?? { outcome: 'not-applicable' as const, observed: 'Not evaluated.' };
-        return { ruleId, scenarioId: spec.id, applicability: status, source: rule.source, expected: rule.expected, ...result };
+        return { ruleId, scenarioId: spec.id, applicability: status, source: spec.source ?? rule.source, expected: rule.expected, ...result };
       });
       const browser = adapter.page.context().browser();
       return {

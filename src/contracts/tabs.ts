@@ -4,7 +4,7 @@ import type { ScenarioContext, ScenarioSpec } from '../engine.js';
 import { AdapterError, UnsupportedError } from '../errors.js';
 import { checkName, checkRole, currentFocus, focusRelativeTo, requireOne, requireTopFrame, visibility } from '../observe.js';
 import type { Observation } from '../observe.js';
-import type { Contract, ContractOptions } from '../types.js';
+import type { Contract, ContractOptions, RuleSource } from '../types.js';
 
 export interface TabsProfile {
   /** `automatic`: focusing a tab with an arrow key activates it. `manual`: Enter or Space does. */
@@ -83,31 +83,53 @@ async function isActive(adapter: TabsAdapter, entry: TabEntry): Promise<Observat
   return { ok: selected && panel === 'visible', observed: `${nameOf(adapter, entry)} is ${selected ? '' : 'not '}selected and its panel is ${panel}` };
 }
 
+/** Whether both tabs use the same panel element, whose content changes with the active tab. */
+async function sharePanel(a: TabEntry, b: TabEntry): Promise<boolean> {
+  const [first] = await a.panel.elementHandles();
+  const [second] = await b.panel.elementHandles();
+  return Boolean(first && second && (await first.evaluate((element, other) => element === other, second)));
+}
+
 async function panelsMatch(adapter: TabsAdapter, active: TabEntry): Promise<Observation> {
   const states: string[] = [];
   let ok = true;
   for (const entry of adapter.tabs) {
     const state = await visibility(entry.panel, `panel of ${nameOf(adapter, entry)}`);
-    ok &&= (state === 'visible') === (entry === active);
-    states.push(`${nameOf(adapter, entry)} ${state}`);
+    const shared = entry !== active && state === 'visible' && (await sharePanel(entry, active));
+    ok &&= shared || (state === 'visible') === (entry === active);
+    states.push(`${nameOf(adapter, entry)} ${shared ? 'shares that panel' : state}`);
   }
   return { ok, observed: `with ${nameOf(adapter, active)} active, panels are: ${states.join(', ')}` };
 }
 
+/**
+ * WAI-ARIA asks for either reference, so one correct reference is enough and the other may point to something else,
+ * such as a heading that names the panel. Pointing to a different tab or panel of the same set is a wrong association.
+ */
 async function association(adapter: TabsAdapter, entry: TabEntry): Promise<Observation> {
   const label = nameOf(adapter, entry);
   if ((await entry.panel.count()) === 0) return { ok: false, observed: `the panel of ${label} is not in the document while ${label} is active` };
   await requireOne(entry.panel, `panel of ${label}`);
   const panel = await entry.panel.elementHandle();
-  const links = await entry.tab.evaluate((tab, target) => {
-    const check = (from: Element, attribute: string, to: Element | null) => {
-      const ids = (from.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean);
-      if (!ids.length) return 'missing';
-      const root = from.getRootNode() as Document | ShadowRoot;
-      return ids.some((id) => root.getElementById(id) === to) ? 'correct' : 'wrong';
-    };
-    return { controls: check(tab, 'aria-controls', target), labelledby: check(target, 'aria-labelledby', tab) };
-  }, panel as ElementHandle<Element>);
+  const others = adapter.tabs.filter((other) => other !== entry);
+  const handles = async (locators: Locator[]) => (await Promise.all(locators.map((locator) => locator.elementHandles()))).flat() as ElementHandle<Element>[];
+  const links = await entry.tab.evaluate(
+    (tab, { target, otherTabs, otherPanels }) => {
+      const check = (from: Element, attribute: string, reflected: readonly Element[] | null, to: Element | null, wrong: Element[]) => {
+        const root = from.getRootNode() as Document | ShadowRoot;
+        const ids = (from.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean);
+        const referenced = [...ids.map((id) => root.getElementById(id)), ...(reflected ?? [])];
+        if (!referenced.length) return 'missing';
+        if (referenced.some((element) => element === to)) return 'correct';
+        return referenced.some((element) => element && wrong.includes(element)) ? 'wrong' : 'something else';
+      };
+      return {
+        controls: check(tab, 'aria-controls', tab.ariaControlsElements, target, otherPanels),
+        labelledby: target ? check(target, 'aria-labelledby', target.ariaLabelledByElements, tab, otherTabs) : 'missing',
+      };
+    },
+    { target: panel, otherTabs: await handles(others.map((other) => other.tab)), otherPanels: await handles(others.map((other) => other.panel)) },
+  );
   await panel?.dispose();
   const values = Object.values(links);
   return { ok: values.includes('correct') && !values.includes('wrong'), observed: `${label}: aria-controls is ${links.controls}, aria-labelledby on its panel is ${links.labelledby}` };
@@ -118,7 +140,7 @@ async function containment(adapter: TabsAdapter): Promise<Observation> {
     const contained = await adapter.tablist.evaluate(
       (list, tab) => {
         if (!tab) return false;
-        for (let node: Node | null = tab; node; node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)) if (node === list) return true;
+        for (let node: Node | null = tab; node; node = (node as Element).assignedSlot ?? node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)) if (node === list) return true;
         return (list.getAttribute('aria-owns') ?? '').split(/\s+/).some((id) => id !== '' && (list.getRootNode() as Document | ShadowRoot).getElementById(id)?.contains(tab));
       },
       await entry.tab.elementHandle(),
@@ -127,6 +149,14 @@ async function containment(adapter: TabsAdapter): Promise<Observation> {
   }
   return { ok: true, observed: 'every tab is inside or owned by the tab list' };
 }
+
+/** The APG names Left and Right Arrow without covering right-to-left tab lists, so mirroring them is this library's decision. */
+const RTL_POLICY: RuleSource = {
+  category: 'library-policy',
+  title: 'Derived from the APG Tabs Pattern',
+  url: 'https://www.w3.org/WAI/ARIA/apg/patterns/tabs/',
+  section: 'Keyboard Interaction, Left Arrow and Right Arrow, mirrored for the rtl profile; the APG does not define right-to-left tab lists',
+};
 
 function scenarios(profile: TabsProfile): ScenarioSpec<TabsAdapter>[] {
   const { activation, orientation = 'horizontal', direction = 'ltr', homeEnd = false, deletion = false, disabledTabs } = profile;
@@ -155,8 +185,9 @@ function scenarios(profile: TabsProfile): ScenarioSpec<TabsAdapter>[] {
     await requireOne(adapter.tablist, 'the tab list');
     await requireTopFrame(adapter.tablist, 'the tab list');
     for (const entry of adapter.tabs) await requireOne(entry.tab, nameOf(adapter, entry));
-    const environment = await adapter.tablist.evaluate((element) => ({ activeDescendant: element.hasAttribute('aria-activedescendant'), direction: getComputedStyle(element).direction }));
+    const environment = await adapter.tablist.evaluate((element) => ({ activeDescendant: element.hasAttribute('aria-activedescendant'), multiple: element.getAttribute('aria-multiselectable') === 'true', direction: getComputedStyle(element).direction }));
     if (environment.activeDescendant) throw new UnsupportedError('The tab list uses aria-activedescendant. Only tabs that receive DOM focus are supported.');
+    if (environment.multiple) throw new UnsupportedError('The tab list has aria-multiselectable="true". Only single-selectable tab lists are supported.');
     if (orientation === 'horizontal' && environment.direction !== direction) {
       throw new AdapterError('setup', `The profile says direction "${direction}" but the tab list renders "${environment.direction}".`);
     }
@@ -193,19 +224,22 @@ function scenarios(profile: TabsProfile): ScenarioSpec<TabsAdapter>[] {
       rules: [rule],
       notApplicable: (_rule, adapter) => {
         if (!deletion) return 'The profile does not declare deletion.';
-        return enabled(adapter).length < 2 ? 'Fewer than two enabled tabs.' : undefined;
+        if (enabled(adapter).length < 2) return 'Fewer than two enabled tabs.';
+        return id === 'delete-last' && reachable(adapter).at(-1)?.disabled ? 'The last reachable tab is disabled.' : undefined;
       },
       async run(context, adapter) {
         await start(context, adapter);
-        const order = enabled(adapter);
-        const target = (id === 'delete-next' ? order[0] : order.at(-1)) as TabEntry;
-        const position = adapter.tabs.indexOf(target);
-        const successor = (adapter.tabs[position + 1] ?? adapter.tabs[position - 1]) as TabEntry;
+        // Focus can only move to a tab the arrow keys can reach, so skipped disabled tabs do not count as neighbors.
+        const order = reachable(adapter);
+        const target = (id === 'delete-next' ? enabled(adapter)[0] : order.at(-1)) as TabEntry;
+        const position = order.indexOf(target);
+        const successor = (order[position + 1] ?? order[position - 1]) as TabEntry;
         await place(context, adapter, target);
+        const shared = await sharePanel(target, successor);
         await context.press('Delete');
         const label = nameOf(adapter, target);
         const outcome = await context.eventually(async () => {
-          const remaining = (await target.tab.count()) + (await target.panel.count());
+          const remaining = (await target.tab.count()) + (shared ? 0 : await target.panel.count());
           if (remaining) return { ok: false, observed: `${label} or its panel is still in the document` };
           return focusIsOn(successor.tab, nameOf(adapter, successor));
         });
@@ -218,7 +252,7 @@ function scenarios(profile: TabsProfile): ScenarioSpec<TabsAdapter>[] {
     {
       id: 'structure',
       title: 'exposes tab roles, names and orientation',
-      rules: ['tabs.roles', 'tabs.tablist-name', 'tabs.tab-name', 'tabs.orientation'],
+      rules: ['tabs.roles', 'tabs.containment', 'tabs.tablist-name', 'tabs.tab-name', 'tabs.orientation'],
       async run(context, adapter) {
         await start(context, adapter);
         const { timeout } = context;
@@ -227,7 +261,10 @@ function scenarios(profile: TabsProfile): ScenarioSpec<TabsAdapter>[] {
           for (const entry of adapter.tabs) context.record('tabs.roles', await checkRole(entry.tab, nameOf(adapter, entry), ['tab'], timeout));
           const initial = initialOf(adapter);
           context.record('tabs.roles', await checkRole(initial.panel, `panel of ${nameOf(adapter, initial)}`, ['tabpanel'], timeout));
-          context.record('tabs.roles', await containment(adapter));
+        }
+        if (context.applies('tabs.containment')) {
+          context.record('tabs.containment', await containment(adapter));
+          context.record('tabs.containment', await checkRole(adapter.tablist, 'the tab list', ['tablist'], timeout));
         }
         if (context.applies('tabs.tablist-name')) context.record('tabs.tablist-name', await checkName(adapter.tablist, 'the tab list', timeout));
         if (context.applies('tabs.tab-name')) {
@@ -290,6 +327,7 @@ function scenarios(profile: TabsProfile): ScenarioSpec<TabsAdapter>[] {
       title: 'moves between tabs with arrow keys',
       rules: ['tabs.arrow-next', 'tabs.arrow-previous', 'tabs.wrap'],
       notApplicable: (_rule, adapter) => tooFew(adapter),
+      ...(direction === 'rtl' && { source: RTL_POLICY }),
       async run(context, adapter) {
         await start(context, adapter);
         const order = reachable(adapter);

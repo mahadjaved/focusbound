@@ -1,24 +1,35 @@
-# a11y-behavior
+# FocusBound
 
-Reusable tests for how interactive components behave with a keyboard, run with your own [Playwright Test](https://playwright.dev/) setup.
+**Behavior contracts for accessible components, run in Playwright.**
 
-You describe your component with a small typed adapter. The library runs a behavior contract against it with real key presses, and each finding says what was done, what was expected, what was seen, and which source the expectation comes from.
+FocusBound checks what a keyboard user depends on: that focus moves into a dialog, stays there, and comes back; that arrow keys move between tabs; that roles, names and states follow along. It presses real keys in real browsers, inside the [Playwright Test](https://playwright.dev/) setup you already have.
 
-This release covers **modal dialogs** and **tabs**. It is a release candidate and is not on npm yet.
+You describe your component once, with a small typed adapter. FocusBound runs the contract and tells you, for every finding:
+
+- **what it did**, as numbered steps
+- **what it expected and what it saw**
+- **where the expectation comes from**: a WAI-ARIA requirement, ARIA Authoring Practices guidance, an option you chose, your own declaration, or a FocusBound policy
+
+| Contract | Covers |
+| --- | --- |
+| **Modal dialogs** | Identity, modality, initial focus, Tab containment and order, Escape, close control, focus return, nested dialogs |
+| **Tabs** | Roles, associations and states, entering and leaving, arrow keys, automatic and manual activation, and optional Home/End, deletion and disabled tabs |
+
+> **Status: release candidate for a first public preview.** It is not on npm yet, and the API may change before 1.0.
 
 ## Quickstart
 
 You need Node 22.12 or later and `@playwright/test` 1.63 or later.
 
 ```sh
-npm install --save-dev ./a11y-behavior-0.1.0-rc.1.tgz @playwright/test
+npm install --save-dev ./focusbound-0.1.0-rc.1.tgz @playwright/test
 npx playwright install chromium
 ```
 
 ```ts
 // tests/settings-dialog.spec.ts
 import { test } from '@playwright/test';
-import { defineDialogContract } from 'a11y-behavior';
+import { defineDialogContract } from 'focusbound';
 
 const settingsDialog = defineDialogContract({
   component: 'settings-dialog',
@@ -98,18 +109,30 @@ for (const scenario of accountTabs.scenarios) {
 
 ## Reports
 
-Every scenario attaches its findings to the Playwright report as JSON. To collect a whole run, add the reporter:
+Every FocusBound scenario attaches its findings to the Playwright report as JSON. To collect a whole run, add the reporter:
 
 ```ts
 // playwright.config.ts
-reporter: [['list'], ['a11y-behavior/reporter', { outputDir: 'a11y-behavior-report' }]],
+reporter: [['list'], ['focusbound/reporter', { outputDir: 'focusbound-report' }]],
 ```
 
 It writes `report.json` and `report.md` locally, and it fails a run in which no applicable rule was evaluated.
 
 ## What a pass means
 
-A pass means the listed behaviors were observed in the listed browsers, for the states your adapter reached. It does not mean WCAG conformance, and it does not show what a screen reader announces. Most rules come from the ARIA Authoring Practices Guide, which is guidance: each finding is labeled as normative, APG guidance, profile option, application-specific or library policy.
+A pass means the listed behaviors were observed in the listed browsers, for the states your adapter reached. It does not mean WCAG conformance, and it does not show what a screen reader announces.
+
+Every rule carries one of five labels, so guidance is never presented as a requirement:
+
+| Label | Meaning |
+| --- | --- |
+| `normative` | WAI-ARIA 1.2 asks this of authors. The section text says whether it is a MUST or a SHOULD. |
+| `apg-guidance` | The ARIA Authoring Practices Guide recommends it. The guide is informative. |
+| `profile-option` | Optional behavior that your profile selected. |
+| `application-specific` | Something your adapter or profile declared, such as the order of tab stops. |
+| `library-policy` | A decision FocusBound made where no source covers the case. |
+
+Most rules are `apg-guidance`. Five are `normative`.
 
 ## More
 
@@ -120,11 +143,11 @@ A pass means the listed behaviors were observed in the listed browsers, for the 
 
 ## Related projects
 
-- [AFixt/apg-playwright](https://github.com/AFixt/apg-playwright) has Playwright specs for most APG patterns, written against one component library. It is a good reference; this project is a library you point at your own components.
-- [Guidepup for Playwright](https://github.com/guidepup/guidepup-playwright) drives real screen readers, which this library does not.
+- [AFixt/apg-playwright](https://github.com/AFixt/apg-playwright) has Playwright specs for most APG patterns, written against one component library. It is a good reference; FocusBound is a library you point at your own components.
+- [Guidepup for Playwright](https://github.com/guidepup/guidepup-playwright) drives real screen readers, which FocusBound does not.
 - [ARIA-AT automation harness](https://github.com/w3c/aria-at-automation-harness) runs the W3C's assistive technology test plans.
 
-No code from these projects is used here.
+No code from these projects is used in FocusBound.
 
 ## License
 

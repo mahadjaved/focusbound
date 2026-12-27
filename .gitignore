@@ -2,7 +2,7 @@ node_modules/
 dist/
 test-results/
 playwright-report/
-a11y-behavior-report/
+focusbound-report/
 examples/*/build/
 *.tgz
 .consumer-tmp/

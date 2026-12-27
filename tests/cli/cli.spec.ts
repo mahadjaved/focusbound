@@ -52,7 +52,7 @@ test('a defect fails the run and points at the calling test', async ({}, testInf
   expect(output).toContain('dialog.escape');
   expect(output).toMatch(/at .*failing\.spec\.ts:10/);
   expect(output).not.toMatch(/at .*dist\/engine\.js/);
-  expect(report.scenarios[0]?.volatile.artifacts).toEqual(['a11y-behavior:cli-dialog/escape.png']);
+  expect(report.scenarios[0]?.volatile.artifacts).toEqual(['focusbound:cli-dialog/escape.png']);
 });
 
 test('a retry reports the last attempt and says that it was retried', async ({}, testInfo) => {

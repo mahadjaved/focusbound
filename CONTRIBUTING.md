@@ -21,7 +21,7 @@ If you cannot download browsers, the matching `mcr.microsoft.com/playwright` ima
 
 ## Add a rule
 
-1. **Source.** Add the rule to `src/rules.ts` with its source, section, applicability and supported variations. Use `normative` only when a specification requires it of authors. If no source covers it, use `library-policy` or `application-specific` and say so.
+1. **Source.** Add the rule to `src/rules.ts` with its source, section, applicability and supported variations. Use `normative` only when a specification asks it of authors with MUST or SHOULD in a normative section, and quote that keyword in the section. An APG page is never normative. If no source covers it, use `library-policy` or `application-specific` and say so.
 2. **Fixtures.** In `fixtures/`, make sure a conforming case exists. Add a `defect` that breaks only this behavior, and a `variant` for each legitimate alternative. Fixtures must not import anything from `src/`.
 3. **Tests first.** In `tests/detector/`, list the exact findings the defect should produce. The tests compare the complete set, so extra findings fail too. Watch the test fail.
 4. **Implement** the check in `src/contracts/`. Observe before doing anything that could correct the outcome. Use `context.setup` for reaching a state and `context.press` for the behavior under test. Never dispatch synthetic events or change the component's attributes.

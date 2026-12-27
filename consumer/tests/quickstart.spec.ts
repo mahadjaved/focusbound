@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { defineDialogContract } from 'a11y-behavior';
+import { defineDialogContract } from 'focusbound';
 
 const settingsDialog = defineDialogContract({
   component: 'settings-dialog',

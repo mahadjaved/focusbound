@@ -8,17 +8,25 @@ const rtl = query.get('dir') === 'rtl';
 const homeEnd = query.has('homeEnd');
 const deletion = query.has('deletion');
 const disabledMode = query.get('disabled'); // 'skip' | 'focusable'
+const disabledLabel = query.get('disabledTab') ?? 'Billing';
 
 const root = document.getElementById('root');
 if (rtl) root.dir = 'rtl';
-let items = ['Overview', 'Billing', 'Members'].map((label) => ({ label, id: label.toLowerCase(), disabled: Boolean(disabledMode) && label === 'Billing' }));
+let items = ['Overview', 'Billing', 'Members'].map((label) => ({ label, id: label.toLowerCase(), disabled: Boolean(disabledMode) && label === disabledLabel }));
 let selected = items[0].id;
 
 const list = document.createElement('div');
+list.id = 'list';
 if (defect !== 'no-tablist-role') list.setAttribute('role', 'tablist');
 if (defect !== 'no-tablist-name') list.setAttribute('aria-label', 'Account sections');
 if (orientation === 'vertical' && defect !== 'no-orientation') list.setAttribute('aria-orientation', 'vertical');
-root.append(list);
+// variant=slotted: the tab list lives in a shadow root and the tabs are slotted into it from the light DOM.
+if (variant === 'slotted') {
+  root.attachShadow({ mode: 'open' }).append(list, document.createElement('slot'));
+  list.append(Object.assign(document.createElement('slot'), { name: 'tab' }));
+} else {
+  root.append(list);
+}
 
 for (const item of items) {
   item.tab = document.createElement('div');
@@ -26,12 +34,18 @@ for (const item of items) {
   item.tab.setAttribute('role', 'tab');
   item.tab.textContent = defect === 'no-tab-name' ? '' : item.label;
   if (item.disabled) item.tab.setAttribute('aria-disabled', 'true');
-  item.panel = document.createElement('div');
+  item.panel = variant === 'shared-panel' && items[0].panel ? items[0].panel : document.createElement('div');
   item.panel.id = `panel-${item.id}`;
   if (defect !== 'no-panel-role') item.panel.setAttribute('role', 'tabpanel');
   item.panel.innerHTML = variant === 'focusable-content' ? `<button>${item.label} action</button>` : `<p>${item.label} content</p>`;
   if (variant !== 'focusable-content') item.panel.tabIndex = 0;
-  if (defect !== 'no-association') {
+  if (variant === 'reflected-association') {
+    item.tab.ariaControlsElements = [item.panel];
+  } else if (variant === 'panel-named-by-heading') {
+    item.tab.setAttribute('aria-controls', item.panel.id);
+    item.panel.innerHTML = `<h2 id="heading-${item.id}">${item.label} details</h2>`;
+    item.panel.setAttribute('aria-labelledby', `heading-${item.id}`);
+  } else if (defect !== 'no-association') {
     if (variant !== 'labelledby-only') item.tab.setAttribute('aria-controls', item.panel.id);
     if (variant !== 'controls-only') item.panel.setAttribute('aria-labelledby', item.tab.id);
   }
@@ -41,7 +55,14 @@ for (const item of items) {
     item.tab.focus();
   });
   item.tab.addEventListener('keydown', (event) => onKey(event, item));
-  list.append(item.tab);
+  if (variant === 'slotted') {
+    item.tab.slot = 'tab';
+    root.append(item.tab);
+  } else if (defect === 'tab-outside-list' && item === items.at(-1)) {
+    list.after(item.tab);
+  } else {
+    list.append(item.tab);
+  }
   if (variant !== 'unmounted-panels') root.append(item.panel);
 }
 if (defect === 'crossed-controls') {
@@ -55,11 +76,17 @@ function render() {
     if (defect === 'enters-first-tab') item.tab.tabIndex = item === items[0] ? 0 : -1;
     else item.tab.tabIndex = active || defect === 'all-tabs-tabbable' ? 0 : -1;
     if (defect === 'stale-panel' && list.dataset.ready) continue;
-    if (variant === 'unmounted-panels') {
+    if (variant === 'shared-panel') {
+      if (active) {
+        item.panel.innerHTML = `<p>${item.label} content</p>`;
+        item.panel.setAttribute('aria-labelledby', item.tab.id);
+      }
+    } else if (variant === 'unmounted-panels') {
       if (active) root.append(item.panel);
       else item.panel.remove();
     } else {
-      item.panel.hidden = !active && defect !== 'all-panels-visible';
+      if (variant === 'collapsed-panels') item.panel.style.cssText = active ? '' : 'height:0;overflow:hidden';
+      else item.panel.hidden = !active && defect !== 'all-panels-visible';
     }
   }
   list.dataset.ready = 'true';
@@ -112,13 +139,13 @@ function onKey(event, item) {
 
 function remove(item) {
   if (defect === 'delete-dead') return;
-  const position = items.indexOf(item);
+  const position = reachable().indexOf(item);
   items = items.filter((candidate) => candidate !== item);
   item.tab.remove();
-  item.panel.remove();
-  const target = items[position] ?? items[position - 1];
+  if (variant !== 'shared-panel') item.panel.remove();
+  const target = reachable()[position] ?? reachable()[position - 1];
   if (!target) return;
-  selected = target.id;
+  selected = (target.disabled ? items.find((candidate) => !candidate.disabled) : target)?.id;
   render();
   if (defect !== 'delete-loses-focus') target.tab.focus();
 }

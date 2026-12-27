@@ -28,6 +28,7 @@ test.describe('valid variations are not reported', () => {
     delayed: { timeout: 2000 },
     shadow: {},
     'legacy-aria-hidden': {},
+    'zero-size-root': {},
     'inert-background': { profile: { implementation: 'custom', tabBoundary: 'may-exit-to-browser' } },
   };
   for (const [variant, { profile, adapter, timeout }] of Object.entries(variations)) {
@@ -53,7 +54,8 @@ test.describe('defects are detected by rule', () => {
     'no-forward-trap': ['tab-forward/dialog.tab-forward fail', 'tab-forward/dialog.tab-sequence blocked', ...NESTED_NOT_CONTAINED],
     'no-backward-trap': ['tab-backward/dialog.tab-backward fail', 'tab-backward/dialog.tab-sequence blocked', ...NESTED_NOT_CONTAINED],
     'wrong-order': ['tab-forward/dialog.tab-sequence fail', 'tab-backward/dialog.tab-sequence fail'],
-    'stuck-at-end': ['tab-forward/dialog.tab-sequence fail'],
+    // Focus never leaves, but it never comes back to the first stop either, so nothing was observed past the end.
+    'stuck-at-end': ['tab-forward/dialog.tab-forward blocked', 'tab-forward/dialog.tab-sequence fail', 'nested/dialog.nested.active-layer blocked', ...NESTED_BLOCKED],
     'no-escape': [
       'escape/dialog.escape fail',
       'escape/dialog.return-focus blocked',
@@ -98,6 +100,28 @@ test.describe('defects are detected by rule', () => {
     expectProblems(reports, ['initial-focus/dialog.initial-focus fail']);
   });
 
+  test('a missing trap is reported even when tabStops omits the last stop', async ({ page }) => {
+    const base = customDialog(page, 'defect=no-forward-trap');
+    const reports = await evaluateAll(define(), { ...base, tabStops: base.tabStops.slice(0, 2), ...(base.nested && { nested: { ...base.nested, tabStops: base.nested.tabStops.slice(0, 1) } }) });
+    expectProblems(reports, ['tab-forward/dialog.tab-forward fail', 'tab-forward/dialog.tab-sequence fail', 'tab-backward/dialog.tab-sequence fail', ...NESTED_NOT_CONTAINED]);
+  });
+
+  test('a stop that tabStops omits is an order finding, not a containment finding', async ({ page }) => {
+    const base = customDialog(page);
+    const reports = await evaluateAll(define(), { ...base, tabStops: base.tabStops.slice(0, 2) });
+    expectProblems(reports, ['tab-forward/dialog.tab-sequence fail', 'tab-backward/dialog.tab-sequence fail']);
+  });
+
+  test('a declared stop that Tab skips in a native dialog is an order finding, not a containment finding', async ({ page }) => {
+    const base = nativeDialog(page);
+    const prepare = async () => {
+      await base.prepare();
+      await page.locator('#details').evaluate((element) => element.setAttribute('tabindex', '-1'));
+    };
+    const reports = await evaluateAll(define({ implementation: 'native' }), { ...base, prepare });
+    expectProblems(reports, ['tab-forward/dialog.tab-sequence fail']);
+  });
+
   test('aria-hidden background is not assumed when nothing could be inspected', async ({ page }) => {
     const adapter = customDialog(page, 'variant=legacy-aria-hidden', { trigger: page.getByRole('button', { name: 'Edit profile' }) });
     delete adapter.background;
@@ -111,6 +135,27 @@ test.describe('defects are detected by rule', () => {
     const report = await opening?.evaluate(nativeDialog(page, 'mode=non-modal'));
     expectProblems(report ? [report] : [], ['opening/dialog.modal fail', 'opening/dialog.background-blocked fail']);
   });
+});
+
+test('a background element slotted into an inert part of a shadow root counts as inert', async ({ page }) => {
+  const adapter = customDialog(page, '', {
+    prepare: () =>
+      page.setContent(`
+        <div id="app"><button id="open">Open</button></div>
+        <div id="profile" role="dialog" aria-label="Profile" hidden><button id="profile-name">Name</button></div>
+        <script>
+          const app = document.getElementById('app');
+          const root = app.attachShadow({ mode: 'open' });
+          root.innerHTML = '<div><slot></slot></div>';
+          document.getElementById('open').addEventListener('click', () => {
+            document.getElementById('profile').hidden = false;
+            root.firstChild.inert = true;
+          });
+        </script>`),
+  });
+  delete adapter.background;
+  const opening = define().scenarios.filter((scenario) => scenario.id === 'opening');
+  expectProblems(await Promise.all(opening.map((scenario) => scenario.evaluate(adapter))), []);
 });
 
 test.describe('optional capabilities', () => {
