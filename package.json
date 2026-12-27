@@ -3,6 +3,9 @@
   "version": "0.1.0-rc.1",
   "description": "Reusable behavioral accessibility contracts for modal dialogs and tabs, run with Playwright Test.",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/mahadjaved/focusbound.git" },
+  "bugs": "https://github.com/mahadjaved/focusbound/issues",
+  "homepage": "https://github.com/mahadjaved/focusbound#readme",
   "type": "module",
   "engines": {
     "node": ">=22.12"

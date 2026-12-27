@@ -16,6 +16,9 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(`Package check failed: ${message}`);
 };
 
+const quickstart = readFileSync(join(root, 'consumer/tests/quickstart.spec.ts'), 'utf8').trim();
+assert(readFileSync(join(root, 'README.md'), 'utf8').includes(quickstart), 'the README quickstart differs from consumer/tests/quickstart.spec.ts');
+
 const directory = mkdtempSync(join(tmpdir(), 'a11y-behavior-consumer-'));
 try {
   const [packed] = JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', directory], root));

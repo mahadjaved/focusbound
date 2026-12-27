@@ -6,3 +6,4 @@ a11y-behavior-report/
 examples/*/build/
 *.tgz
 .consumer-tmp/
+PROJECT_HANDOFF.md

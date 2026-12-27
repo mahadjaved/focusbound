@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      - run: node scripts/generate-rule-docs.mjs --check
+
+  browsers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build && npm run build:examples
+      - run: npx playwright test --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results-${{ matrix.browser }}
+          path: test-results
+          retention-days: 7
+
+  package:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        # The lowest supported version and the one in the lockfile.
+        playwright: [1.63.0, 1.66.1]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx --yes playwright@${{ matrix.playwright }} install --with-deps chromium
+      - run: npm run build
+      - run: node scripts/verify-package.mjs --playwright ${{ matrix.playwright }}
+      - if: matrix.playwright == '1.66.1'
+        run: npm run test:cli
