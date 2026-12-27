@@ -1,5 +1,5 @@
 import { test as base } from '@playwright/test';
-import { defineTabsContract } from 'a11y-behavior';
+import { defineTabsContract } from 'focusbound';
 
 // A caller-owned fixture, used by prepare().
 const test = base.extend<{ mount: (query: string) => Promise<void> }>({

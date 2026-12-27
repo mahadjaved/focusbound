@@ -19,7 +19,7 @@ const assert = (condition, message) => {
 const quickstart = readFileSync(join(root, 'consumer/tests/quickstart.spec.ts'), 'utf8').trim();
 assert(readFileSync(join(root, 'README.md'), 'utf8').includes(quickstart), 'the README quickstart differs from consumer/tests/quickstart.spec.ts');
 
-const directory = mkdtempSync(join(tmpdir(), 'a11y-behavior-consumer-'));
+const directory = mkdtempSync(join(tmpdir(), 'focusbound-consumer-'));
 try {
   const [packed] = JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', directory], root));
   const files = packed.files.map((file) => file.path);
@@ -47,7 +47,7 @@ try {
 
   let deepImport = 'resolved';
   try {
-    run(process.execPath, ['--input-type=module', '-e', "await import('a11y-behavior/dist/engine.js')"], directory, { stdio: 'pipe' });
+    run(process.execPath, ['--input-type=module', '-e', "await import('focusbound/dist/engine.js')"], directory, { stdio: 'pipe' });
   } catch (error) {
     deepImport = String(error.stderr);
   }

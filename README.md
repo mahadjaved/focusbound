@@ -15,21 +15,21 @@ You describe your component once, with a small typed adapter. FocusBound runs th
 | **Modal dialogs** | Identity, modality, initial focus, Tab containment and order, Escape, close control, focus return, nested dialogs |
 | **Tabs** | Roles, associations and states, entering and leaving, arrow keys, automatic and manual activation, and optional Home/End, deletion and disabled tabs |
 
-> **Status: release candidate for a first public preview.** It is not on npm yet, and the API may change before 1.0. The project is called FocusBound; the package is currently named `a11y-behavior`, and that is the name you install and import.
+> **Status: release candidate for a first public preview.** It is not on npm yet, and the API may change before 1.0.
 
 ## Quickstart
 
 You need Node 22.12 or later and `@playwright/test` 1.63 or later.
 
 ```sh
-npm install --save-dev ./a11y-behavior-0.1.0-rc.1.tgz @playwright/test
+npm install --save-dev ./focusbound-0.1.0-rc.1.tgz @playwright/test
 npx playwright install chromium
 ```
 
 ```ts
 // tests/settings-dialog.spec.ts
 import { test } from '@playwright/test';
-import { defineDialogContract } from 'a11y-behavior';
+import { defineDialogContract } from 'focusbound';
 
 const settingsDialog = defineDialogContract({
   component: 'settings-dialog',
@@ -113,7 +113,7 @@ Every FocusBound scenario attaches its findings to the Playwright report as JSON
 
 ```ts
 // playwright.config.ts
-reporter: [['list'], ['a11y-behavior/reporter', { outputDir: 'a11y-behavior-report' }]],
+reporter: [['list'], ['focusbound/reporter', { outputDir: 'focusbound-report' }]],
 ```
 
 It writes `report.json` and `report.md` locally, and it fails a run in which no applicable rule was evaluated.

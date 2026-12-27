@@ -6,7 +6,7 @@ Not published to npm.
 
 - Modal dialog contract: 16 rules in 7 scenarios, including nested dialogs.
 - Tabs contract: 23 rules in 10 scenarios, for automatic and manual activation, both orientations, right-to-left, Home and End, disabled tabs and deletion.
-- `a11y-behavior/reporter`, which collects findings into `report.json` and `report.md`.
+- `focusbound/reporter`, which collects findings into `report.json` and `report.md`.
 
 Corrected after a pre-release audit of every rule against WAI-ARIA 1.2, ARIA in HTML, the HTML Standard and the APG:
 
@@ -15,3 +15,4 @@ Corrected after a pre-release audit of every rule against WAI-ARIA 1.2, ARIA in 
 - **Fewer missed defects.** When `tabStops` does not match the real order, the Tab walk goes on to the real end, so a missing focus trap is still found. If focus never comes back to the first stop, containment is `blocked` instead of passing. Tabs placed outside the tab list have a detector test.
 - Multi-selectable tab lists are `unsupported` instead of being judged by single-selection rules.
 - `tabs.delete-last` does not apply when the last reachable tab is disabled.
+- The package is named `focusbound`. It was `a11y-behavior` during development and was never published under that name.

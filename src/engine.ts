@@ -10,7 +10,7 @@ import { getRule, rules } from './rules.js';
 import type { RuleId } from './rules.js';
 import type { Applicability, Contract, ContractKind, ContractOptions, Finding, Outcome, Phase, RuleSource, Scenario, ScenarioReport, Step } from './types.js';
 
-export const ATTACHMENT_PREFIX = 'a11y-behavior:';
+export const ATTACHMENT_PREFIX = 'focusbound:';
 
 const { version: packageVersion } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { defineTabsContract, rules } from 'a11y-behavior';
-import type { ScenarioReport } from 'a11y-behavior';
+import { defineTabsContract, rules } from 'focusbound';
+import type { ScenarioReport } from 'focusbound';
 
 test('works from a CommonJS test file and returns findings without throwing', async ({ page }) => {
   expect(rules.length).toBeGreaterThan(0);

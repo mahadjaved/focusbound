@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { defineDialogContract } from 'a11y-behavior';
+import { defineDialogContract } from 'focusbound';
 
 const contract = defineDialogContract({ component: 'cli-dialog', profile: { implementation: 'custom' }, timeout: 500, screenshotOnFailure: true });
 
