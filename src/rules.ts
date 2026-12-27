@@ -39,7 +39,7 @@ const dialogRules = {
     applicability: ALWAYS,
     prerequisites: OPEN,
     variations: 'aria-labelledby or aria-label. A missing description is not reported.',
-    source: aria('dialog', 'dialog role, Accessible Name Required: True'),
+    source: aria('dialog', 'dialog role, authors MUST provide an accessible name for a dialog'),
   },
   'dialog.modal': {
     title: 'Modality is exposed',
@@ -64,13 +64,14 @@ const dialogRules = {
     applicability: ALWAYS,
     prerequisites: OPEN,
     variations: 'First control, static heading, dialog container, or any declared target.',
+    // WAI-ARIA 1.2 has a matching SHOULD, but this rule also holds the component to the exact target the adapter declares.
     source: dialogApg('Keyboard Interaction, note on focus placement'),
   },
   'dialog.tab-forward': {
     title: 'Tab stays inside the dialog',
     expected: 'Pressing Tab through every stop and past the last one never focuses an element outside the dialog, and comes back to the dialog.',
     applicability: ALWAYS,
-    prerequisites: OPEN,
+    prerequisites: 'The dialog opened. Blocked when focus never comes back to the first declared stop.',
     variations: 'tabBoundary "may-exit-to-browser" allows focus to leave the page content between the last and first stop.',
     source: dialogApg('Keyboard Interaction, Tab'),
   },
@@ -152,12 +153,20 @@ const ENTERED = 'A tab can be focused.';
 
 const tabsRules = {
   'tabs.roles': {
-    title: 'Tab roles and containment',
-    expected: 'The declared elements compute to tablist, tab and tabpanel, and each tab is inside or owned by the tablist.',
+    title: 'Tab roles',
+    expected: 'The declared elements compute to tablist, tab and tabpanel.',
     applicability: ALWAYS,
     prerequisites: NONE,
-    variations: 'aria-owns. Only the active panel is checked.',
-    source: aria('tab', 'tab role, required context role tablist'),
+    variations: 'Only the active panel is checked.',
+    source: tabsApg('WAI-ARIA Roles, States, and Properties'),
+  },
+  'tabs.containment': {
+    title: 'Tabs belong to the tab list',
+    expected: 'Each declared tab is inside, or owned by, the declared tab list, and that element computes to tablist.',
+    applicability: ALWAYS,
+    prerequisites: NONE,
+    variations: 'DOM descendants, slotted tabs, and aria-owns.',
+    source: aria('tab', 'tab role, authors MUST ensure elements with role tab are contained in, or owned by, an element with the role tablist'),
   },
   'tabs.tablist-name': {
     title: 'Tab list has an accessible name',
@@ -186,11 +195,11 @@ const tabsRules = {
   'tabs.relationship': {
     title: 'Active tab and panel are associated',
     expected:
-      'When each enabled tab is active, aria-controls on the tab or aria-labelledby on the panel links the two, and neither one points only elsewhere.',
+      'When each enabled tab is active, aria-controls on the tab or aria-labelledby on the panel links the two, and neither one points to a different tab or panel of the set instead.',
     applicability: ALWAYS,
     prerequisites: 'Each tab can be activated by clicking it.',
-    variations: 'Either direction is enough. Inactive panels may be absent from the DOM.',
-    source: aria('tab', 'tab and tabpanel roles, association with aria-controls and/or aria-labelledby'),
+    variations: 'Either direction is enough, by id or by element reflection. The panel may be named by something else, such as a heading. Inactive panels may be absent from the DOM.',
+    source: aria('tabpanel', 'tabpanel role, authors SHOULD associate a tabpanel element with its tab, by either aria-controls or aria-labelledby'),
   },
   'tabs.selected-state': {
     title: 'Selected state follows the active tab',
@@ -198,15 +207,15 @@ const tabsRules = {
     applicability: ALWAYS,
     prerequisites: 'Each tab can be activated by clicking it.',
     variations: NONE,
-    source: aria('tab', 'tab role, aria-selected on selected and inactive tabs'),
+    source: aria('tab', 'tab role, authors SHOULD ensure that a selected tab has aria-selected set to true and inactive tabs have it set to false'),
   },
   'tabs.panel-visibility': {
     title: 'Only the active panel is shown',
     expected: 'The panel of the active tab is visible and every other panel is hidden or absent.',
     applicability: ALWAYS,
     prerequisites: NONE,
-    variations: 'hidden attribute, CSS, or unmounting.',
-    source: aria('tab', 'tab role, visibility of tabpanels in a single-selectable tablist'),
+    variations: 'hidden attribute, CSS, unmounting, or one panel element shared by the tabs.',
+    source: aria('tab', 'tab role, authors SHOULD ensure the active tabpanel is perceivable and SHOULD hide the others in a single-selectable tablist'),
   },
   'tabs.enter': {
     title: 'Tab key enters on the active tab',
@@ -229,7 +238,7 @@ const tabsRules = {
     expected: 'The next key moves focus to each following tab in order.',
     applicability: 'At least two reachable tabs.',
     prerequisites: ENTERED,
-    variations: 'ArrowRight; ArrowDown when vertical; ArrowLeft in the rtl profile, which is library policy because the APG does not define it.',
+    variations: 'ArrowRight; ArrowDown when vertical; ArrowLeft in the rtl profile, where findings are labeled library-policy because the APG does not define it.',
     source: tabsApg('Keyboard Interaction, Right Arrow and Down Arrow'),
   },
   'tabs.arrow-previous': {
@@ -317,13 +326,13 @@ const tabsRules = {
     expected: 'Pressing Delete on a tab removes it and its panel and focuses the tab that followed it.',
     applicability: 'deletion is true.',
     prerequisites: ENTERED,
-    variations: 'Activation of the newly focused tab is not checked.',
+    variations: 'Activation of the newly focused tab is not checked. With disabledTabs "skip", disabled tabs do not count as neighbors.',
     source: tabsApg('Keyboard Interaction, Delete (Optional)', 'profile-option'),
   },
   'tabs.delete-last': {
     title: 'Deleting the last tab moves to the preceding one',
     expected: 'Pressing Delete on the last tab removes it and its panel and focuses the tab that preceded it.',
-    applicability: 'deletion is true.',
+    applicability: 'deletion is true and the last reachable tab is enabled.',
     prerequisites: ENTERED,
     variations: 'As for tabs.delete-next.',
     source: tabsApg('Keyboard Interaction, Delete (Optional)', 'profile-option'),

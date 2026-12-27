@@ -31,7 +31,7 @@ Accessible name. The computed accessible name is not empty.
 - Applies: Always.
 - Prerequisites: The dialog opened.
 - Accepted variations: aria-labelledby or aria-label. A missing description is not reported.
-- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#dialog), dialog role, Accessible Name Required: True
+- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#dialog), dialog role, authors MUST provide an accessible name for a dialog
 
 ### dialog.modal
 
@@ -65,7 +65,7 @@ Focus moves into the dialog. After opening, focus is on the declared initial tar
 Tab stays inside the dialog. Pressing Tab through every stop and past the last one never focuses an element outside the dialog, and comes back to the dialog.
 
 - Applies: Always.
-- Prerequisites: The dialog opened.
+- Prerequisites: The dialog opened. Blocked when focus never comes back to the first declared stop.
 - Accepted variations: tabBoundary "may-exit-to-browser" allows focus to leave the page content between the last and first stop.
 - Source: `apg-guidance`, [APG Dialog (Modal) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), Keyboard Interaction, Tab
 
@@ -154,12 +154,21 @@ Parent dialog still contains focus. After the nested dialog closes, Tab and Shif
 
 ### tabs.roles
 
-Tab roles and containment. The declared elements compute to tablist, tab and tabpanel, and each tab is inside or owned by the tablist.
+Tab roles. The declared elements compute to tablist, tab and tabpanel.
 
 - Applies: Always.
 - Prerequisites: None.
-- Accepted variations: aria-owns. Only the active panel is checked.
-- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab role, required context role tablist
+- Accepted variations: Only the active panel is checked.
+- Source: `apg-guidance`, [APG Tabs Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), WAI-ARIA Roles, States, and Properties
+
+### tabs.containment
+
+Tabs belong to the tab list. Each declared tab is inside, or owned by, the declared tab list, and that element computes to tablist.
+
+- Applies: Always.
+- Prerequisites: None.
+- Accepted variations: DOM descendants, slotted tabs, and aria-owns.
+- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab role, authors MUST ensure elements with role tab are contained in, or owned by, an element with the role tablist
 
 ### tabs.tablist-name
 
@@ -190,12 +199,12 @@ Orientation is exposed. aria-orientation is "vertical" for the vertical profile,
 
 ### tabs.relationship
 
-Active tab and panel are associated. When each enabled tab is active, aria-controls on the tab or aria-labelledby on the panel links the two, and neither one points only elsewhere.
+Active tab and panel are associated. When each enabled tab is active, aria-controls on the tab or aria-labelledby on the panel links the two, and neither one points to a different tab or panel of the set instead.
 
 - Applies: Always.
 - Prerequisites: Each tab can be activated by clicking it.
-- Accepted variations: Either direction is enough. Inactive panels may be absent from the DOM.
-- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab and tabpanel roles, association with aria-controls and/or aria-labelledby
+- Accepted variations: Either direction is enough, by id or by element reflection. The panel may be named by something else, such as a heading. Inactive panels may be absent from the DOM.
+- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tabpanel), tabpanel role, authors SHOULD associate a tabpanel element with its tab, by either aria-controls or aria-labelledby
 
 ### tabs.selected-state
 
@@ -204,7 +213,7 @@ Selected state follows the active tab. aria-selected is "true" on the active tab
 - Applies: Always.
 - Prerequisites: Each tab can be activated by clicking it.
 - Accepted variations: None.
-- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab role, aria-selected on selected and inactive tabs
+- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab role, authors SHOULD ensure that a selected tab has aria-selected set to true and inactive tabs have it set to false
 
 ### tabs.panel-visibility
 
@@ -212,8 +221,8 @@ Only the active panel is shown. The panel of the active tab is visible and every
 
 - Applies: Always.
 - Prerequisites: None.
-- Accepted variations: hidden attribute, CSS, or unmounting.
-- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab role, visibility of tabpanels in a single-selectable tablist
+- Accepted variations: hidden attribute, CSS, unmounting, or one panel element shared by the tabs.
+- Source: `normative`, [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/#tab), tab role, authors SHOULD ensure the active tabpanel is perceivable and SHOULD hide the others in a single-selectable tablist
 
 ### tabs.enter
 
@@ -239,7 +248,7 @@ Next arrow moves to the next tab. The next key moves focus to each following tab
 
 - Applies: At least two reachable tabs.
 - Prerequisites: A tab can be focused.
-- Accepted variations: ArrowRight; ArrowDown when vertical; ArrowLeft in the rtl profile, which is library policy because the APG does not define it.
+- Accepted variations: ArrowRight; ArrowDown when vertical; ArrowLeft in the rtl profile, where findings are labeled library-policy because the APG does not define it.
 - Source: `apg-guidance`, [APG Tabs Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), Keyboard Interaction, Right Arrow and Down Arrow
 
 ### tabs.arrow-previous
@@ -338,14 +347,14 @@ Delete moves to the following tab. Pressing Delete on a tab removes it and its p
 
 - Applies: deletion is true.
 - Prerequisites: A tab can be focused.
-- Accepted variations: Activation of the newly focused tab is not checked.
+- Accepted variations: Activation of the newly focused tab is not checked. With disabledTabs "skip", disabled tabs do not count as neighbors.
 - Source: `profile-option`, [APG Tabs Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), Keyboard Interaction, Delete (Optional)
 
 ### tabs.delete-last
 
 Deleting the last tab moves to the preceding one. Pressing Delete on the last tab removes it and its panel and focuses the tab that preceded it.
 
-- Applies: deletion is true.
+- Applies: deletion is true and the last reachable tab is enabled.
 - Prerequisites: A tab can be focused.
 - Accepted variations: As for tabs.delete-next.
 - Source: `profile-option`, [APG Tabs Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), Keyboard Interaction, Delete (Optional)

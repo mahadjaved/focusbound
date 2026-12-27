@@ -18,11 +18,37 @@ export async function requireOne(locator: Locator, label: string): Promise<void>
   if (count > 1) throw new AdapterError('observation', `${label}: ${String(locator)} matches ${count} elements; it must match exactly one.`);
 }
 
+/**
+ * Runs in the page. An element with an empty box still shows its content when a descendant is painted,
+ * for example a dialog whose only child is fixed-position. Playwright calls such an element hidden.
+ * Content clipped by an empty box stays hidden, as in a panel collapsed to no height.
+ */
+function showsDescendant(elements: Element[]): boolean {
+  const isEmpty = (element: Element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return width === 0 || height === 0;
+  };
+  const pending = elements.map((element) => ({ element, clipped: false }));
+  for (let entry = pending.pop(); entry; entry = pending.pop()) {
+    const { element } = entry;
+    const clipped = entry.clipped || (isEmpty(element) && getComputedStyle(element).overflow !== 'visible');
+    const assigned = element instanceof HTMLSlotElement ? element.assignedElements() : [];
+    for (const child of assigned.length ? assigned : (element.shadowRoot ?? element).children) {
+      const escapes = !clipped || getComputedStyle(child).position === 'fixed';
+      if (escapes && !isEmpty(child) && child.checkVisibility({ visibilityProperty: true })) return true;
+      pending.push({ element: child, clipped: !escapes });
+    }
+  }
+  return false;
+}
+
 export async function visibility(locator: Locator, label: string): Promise<'visible' | 'hidden' | 'absent'> {
   const count = await locator.count();
   if (count === 0) return 'absent';
   if (count > 1) await requireOne(locator, label);
-  return (await locator.isVisible()) ? 'visible' : 'hidden';
+  if (await locator.isVisible()) return 'visible';
+  // evaluateAll does not wait, so an element removed since count() is simply not visible.
+  return (await locator.evaluateAll(showsDescendant)) ? 'visible' : 'hidden';
 }
 
 export async function requireTopFrame(locator: Locator, label: string): Promise<void> {

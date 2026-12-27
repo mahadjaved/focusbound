@@ -48,7 +48,7 @@ export function tabs(page: Page, query = '', overrides: Partial<TabsAdapter> = {
     prepare: async () => {
       await page.goto(`/fixtures/tabs.html?${query}`);
     },
-    tablist: page.locator('#root > div').first(),
+    tablist: page.locator('#list'),
     before: page.locator('#before'),
     tabs: ['overview', 'billing', 'members'].map((id) => ({ tab: page.locator(`#tab-${id}`), panel: page.locator(`#panel-${id}`) })),
     ...overrides,

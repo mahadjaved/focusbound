@@ -23,6 +23,14 @@ test('scenario titles are unique and name the component', () => {
   expect(new Set(scenarios.map((scenario) => scenario.title)).size).toBe(scenarios.length);
   expect(scenarios.every((scenario) => scenario.title.startsWith('account: '))).toBe(true);
 });
+test('normative rules name the specification and the requirement level', () => {
+  const normative = rules.filter((rule) => rule.source.category === 'normative');
+  expect(normative.map((rule) => rule.id)).toEqual(['dialog.name', 'tabs.containment', 'tabs.relationship', 'tabs.selected-state', 'tabs.panel-visibility']);
+  for (const { id, source } of normative) {
+    expect(source.title, id).toBe('WAI-ARIA 1.2');
+    expect(source.section, id).toMatch(/authors (MUST|SHOULD) /);
+  }
+});
 test('every catalog rule has a scenario, a source and an expectation', () => {
   const used = new Set([
     ...defineDialogContract({ component: 'd', profile: { implementation: 'custom' } }).scenarios.flatMap((scenario) => scenario.rules),

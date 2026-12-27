@@ -117,25 +117,35 @@ async function startOpen(context: ScenarioContext, adapter: DialogAdapter): Prom
 interface Walk {
   contained: Observation;
   sequence: Observation;
+  /** Whether focus went past the end and was seen coming back. Without that, `contained` says nothing about the boundary. */
+  crossed: Observation;
 }
 
 /** Extra presses allowed for focus to come back from the browser UI. Firefox and WebKit were observed to need two. */
 const MAX_TRANSIT = 4;
 
+/** Extra presses used to reach the boundary once the declared order turned out to be wrong, for example because tabStops omits a stop. */
+const MAX_UNDECLARED = 20;
+
 /**
- * Starts on one end of the tab sequence and presses Tab (or Shift+Tab) once per stop, so the last press crosses the boundary.
- * `stops` is in the order the key should visit.
+ * Starts on one end of the tab sequence and presses Tab (or Shift+Tab) until focus has gone past the other end and come back.
+ * That takes one press per stop when the declared order is right. When it is not, the order is reported once and the walk
+ * goes on to the real boundary, because containment has to be judged there. `stops` is in the order the key should visit.
  */
 async function walk(context: ScenarioContext, layer: DialogLayer, label: string, key: 'Tab' | 'Shift+Tab', stops: readonly Locator[], boundary: Boundary): Promise<Walk> {
-  const contained: Observation = { ok: true, observed: `${key} through ${stops.length} stops and past the end stayed inside ${label}` };
   let sequence: Observation = { ok: true, observed: `${key} followed the declared order` };
+  const first = stops[0] as Locator;
   const last = stops[stops.length - 1] as Locator;
-  await context.setupFocus(stops[0] as Locator, `the ${key === 'Tab' ? 'first' : 'last'} tab stop of ${label}`);
+  const mayExit = boundary === 'may-exit-to-browser';
+  const notCrossed = (press: number): Observation => ({ ok: false, observed: `after press ${press} of ${key}, focus had not come back to the first declared stop` });
+  await context.setupFocus(first, `the ${key === 'Tab' ? 'first' : 'last'} tab stop of ${label}`);
 
-  for (let press = 1; press <= stops.length; press += 1) {
+  const limit = stops.length + MAX_UNDECLARED;
+  for (let press = 1; press <= limit; press += 1) {
     const expected = stops[press % stops.length] as Locator;
     const exit = await watchForPageExit(context.page);
     let reentered = false;
+    let exited = false;
     const at = `after press ${press} of ${key}`;
 
     // Until the order is known to be wrong, wait for the expected stop. After that only containment matters.
@@ -147,14 +157,13 @@ async function walk(context: ScenarioContext, layer: DialogLayer, label: string,
     };
 
     await context.press(key);
-    if (press === stops.length && boundary === 'may-exit-to-browser') {
+    if (mayExit && (press === stops.length || !sequence.ok)) {
       // Between the ends, engines may pass through the browser UI and the <dialog> element itself.
       // Once focus has left the page, the browser decides at which end it comes back, so either end is accepted.
-      let exited = false;
       const observe = async () => {
         const { focus, left, landed } = await look();
         exited ||= left || focus.kind === 'document';
-        const atAnEnd = landed.ok || (exited && ((await focusIsOn(last, 'the last stop')).ok || (await focusIsOn(expected, 'the other end')).ok));
+        const atAnEnd = landed.ok || (exited && ((await focusIsOn(last, 'the last stop')).ok || (await focusIsOn(first, 'the other end')).ok));
         return { atAnEnd, paused: focus.kind === 'document' || (focus.isTarget && !atAnEnd) };
       };
       let state = await observe();
@@ -167,7 +176,7 @@ async function walk(context: ScenarioContext, layer: DialogLayer, label: string,
         await context.press(key);
       }
       reentered = state.atAnEnd;
-    } else if (stops.length === 1) {
+    } else if (stops.length === 1 && sequence.ok) {
       // The only stop is both start and target, so being on it proves nothing until the page has settled.
       await context.stillHolds(arrived);
     } else {
@@ -177,12 +186,28 @@ async function walk(context: ScenarioContext, layer: DialogLayer, label: string,
     const { focus, left, landed } = await look();
     await exit.dispose();
     if (focus.kind === 'frame') throw new UnsupportedError(`${key} moved focus into a frame (${focus.description}). Tab stops inside frames cannot be observed.`);
-    if (focus.kind === 'document' || (left && boundary === 'wrap')) return { contained: { ok: false, observed: `${at}, focus left the page content` }, sequence };
-    if (!focus.isInsideTarget) return { contained: { ok: false, observed: `${at}, focus is on ${focus.description}` }, sequence };
+    // Focus can reach the browser UI before the declared last stop when a declared stop is not in the tab sequence.
+    // Where that is allowed it is an order finding, and the next press shows whether focus comes back to the dialog.
+    const early = mayExit && press < stops.length && focus.kind === 'document';
+    if (!early) {
+      if (focus.kind === 'document' || (left && !mayExit)) return { contained: { ok: false, observed: `${at}, focus left the page content` }, sequence, crossed: notCrossed(press) };
+      if (!focus.isInsideTarget) return { contained: { ok: false, observed: `${at}, focus is on ${focus.description}` }, sequence, crossed: notCrossed(press) };
+    }
     if (sequence.ok && !landed.ok && !reentered) sequence = { ok: false, observed: `${at}, focus is on ${focus.description} instead of ${String(expected)}` };
+
+    if (press < stops.length && sequence.ok) continue;
+    if ((sequence.ok && press === stops.length) || (exited && !early) || (await focusIsOn(first, 'the first declared stop')).ok) {
+      return {
+        contained: { ok: true, observed: `${key} through ${sequence.ok ? stops.length : 'the'} stops and past the end stayed inside ${label}` },
+        sequence,
+        crossed: { ok: true, observed: `${key} went past the end and came back` },
+      };
+    }
   }
-  return { contained, sequence };
+  return { contained: { ok: true, observed: `${key} stayed inside ${label} for ${limit} presses` }, sequence, crossed: notCrossed(limit) };
 }
+
+const NOT_CROSSED = 'The end of the tab sequence was never crossed, so containment there was not observed.';
 
 function tabScenario(direction: 'forward' | 'backward', boundary: Boundary): ScenarioSpec<DialogAdapter> {
   const key = direction === 'forward' ? 'Tab' : 'Shift+Tab';
@@ -194,9 +219,11 @@ function tabScenario(direction: 'forward' | 'backward', boundary: Boundary): Sce
     async run(context, adapter) {
       await startOpen(context, adapter);
       const stops = direction === 'forward' ? adapter.tabStops : [...adapter.tabStops].reverse();
-      const { contained, sequence } = await walk(context, adapter, 'the dialog', key, stops, boundary);
+      const { contained, sequence, crossed } = await walk(context, adapter, 'the dialog', key, stops, boundary);
       context.record(rule, contained);
+      if (!sequence.ok) context.record('dialog.tab-sequence', sequence);
       context.require(contained, 'Focus left the dialog.');
+      if (!crossed.ok) context.block(rule, `${NOT_CROSSED} Observed: ${crossed.observed}.`);
       context.record('dialog.tab-sequence', sequence);
     },
   };
@@ -215,7 +242,7 @@ async function modality(adapter: DialogAdapter, implementation: DialogProfile['i
     if ((await element.count()) === 0) continue;
     inspected += 1;
     const hidden = await element.evaluate((node) => {
-      for (let current: Node | null = node; current; current = current.parentNode ?? (current instanceof ShadowRoot ? current.host : null)) {
+      for (let current: Node | null = node; current; current = (current as Element).assignedSlot ?? current.parentNode ?? (current instanceof ShadowRoot ? current.host : null)) {
         if (current instanceof HTMLElement && (current.inert || current.getAttribute('aria-hidden') === 'true')) return true;
       }
       return false;
@@ -289,9 +316,11 @@ function nestedScenario(boundary: Boundary): ScenarioSpec<DialogAdapter> {
       context.require(entered, 'Focus did not move into the nested dialog.');
       for (const key of ['Tab', 'Shift+Tab'] as const) {
         const stops = key === 'Tab' ? nested.tabStops : [...nested.tabStops].reverse();
-        const { contained } = await walk(context, nested, 'the nested dialog', key, stops, boundary);
+        const { contained, crossed } = await walk(context, nested, 'the nested dialog', key, stops, boundary);
         context.record('dialog.nested.active-layer', contained);
         context.require(contained, 'Focus left the nested dialog.');
+        if (!crossed.ok) context.block('dialog.nested.active-layer', `${NOT_CROSSED} Observed: ${crossed.observed}.`);
+        context.require(crossed, NOT_CROSSED);
       }
 
       if (context.excluded.has('dialog.escape')) {
@@ -312,8 +341,12 @@ function nestedScenario(boundary: Boundary): ScenarioSpec<DialogAdapter> {
 
       for (const key of ['Tab', 'Shift+Tab'] as const) {
         const stops = key === 'Tab' ? parentStops : [...parentStops].reverse();
-        const { contained } = await walk(context, adapter, 'the parent dialog', key, stops, boundary);
+        const { contained, crossed } = await walk(context, adapter, 'the parent dialog', key, stops, boundary);
         if (!context.record('dialog.nested.parent-recovery', contained)) return;
+        if (!crossed.ok) {
+          context.block('dialog.nested.parent-recovery', `${NOT_CROSSED} Observed: ${crossed.observed}.`);
+          return;
+        }
       }
     },
   };
