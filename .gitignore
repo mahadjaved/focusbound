@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+a11y-behavior-report/
+examples/*/build/
+*.tgz
+.consumer-tmp/
