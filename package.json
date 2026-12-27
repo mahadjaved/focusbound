@@ -1,0 +1,72 @@
+{
+  "name": "a11y-behavior",
+  "version": "0.1.0-rc.1",
+  "description": "Reusable behavioral accessibility contracts for modal dialogs and tabs, run with Playwright Test.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "playwright",
+    "testing",
+    "keyboard",
+    "focus",
+    "aria"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./reporter": {
+      "types": "./dist/reporter.d.ts",
+      "default": "./dist/reporter.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "docs"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "build:examples": "node scripts/build-examples.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test:unit": "playwright test --project=unit",
+    "pretest:browser": "npm run build && npm run build:examples",
+    "test:browser": "playwright test --project=chromium --project=firefox --project=webkit",
+    "test:chromium": "npm run build && npm run build:examples && playwright test --project=chromium",
+    "test:cli": "npm run build && playwright test --project=cli",
+    "test:package": "npm run build && node scripts/verify-package.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test:unit && npm run test:browser && npm run test:cli && npm run test:package",
+    "docs:rules": "npm run build && node scripts/generate-rule-docs.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.63.0 <2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@radix-ui/react-dialog": "1.3.8",
+    "@radix-ui/react-tabs": "1.2.8",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

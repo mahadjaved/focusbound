@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Native HTML dialog example</title>
+  </head>
+  <body>
+    <main>
+      <button id="open">Delete project</button>
+      <button id="other">Other action</button>
+    </main>
+    <dialog id="delete" aria-labelledby="delete-title">
+      <h2 id="delete-title">Delete project?</h2>
+      <p>This cannot be undone.</p>
+      <button id="cancel" autofocus>Cancel</button>
+      <button id="details">View details</button>
+    </dialog>
+    <dialog id="info" aria-labelledby="info-title">
+      <h2 id="info-title">Project details</h2>
+      <button id="info-close">Close details</button>
+    </dialog>
+    <script type="module">
+      // ?mode=non-modal calls show() instead of showModal(): it looks like a dialog but does not block the page.
+      const modal = new URLSearchParams(location.search).get('mode') !== 'non-modal';
+      const $ = (id) => document.getElementById(id);
+      $('open').addEventListener('click', () => (modal ? $('delete').showModal() : $('delete').show()));
+      $('cancel').addEventListener('click', () => $('delete').close());
+      $('details').addEventListener('click', () => $('info').showModal());
+      $('info-close').addEventListener('click', () => $('info').close());
+    </script>
+  </body>
+</html>

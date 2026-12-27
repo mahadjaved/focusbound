@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Original custom dialog fixture</title>
+    <style>
+      [role='dialog'], .dialog { position: fixed; inset: 20% 25% auto; padding: 1rem; background: white; border: 1px solid; z-index: 2; }
+      .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 40%); z-index: 1; }
+      .backdrop.click-through { pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <button id="open">Edit profile</button>
+      <button id="background-action">Background action</button>
+      <a href="#next" id="next-step">Next step</a>
+    </main>
+    <!--
+      ?defect=<name>   deliberately breaks one behavior.
+      ?variant=<name>  selects a conforming variation.
+      The behavior lives in dialog.js; nothing here is shared with the library under test.
+    -->
+    <script type="module" src="dialog.js"></script>
+  </body>
+</html>
